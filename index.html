@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Konverter Struk ke Teks (Offline)</title>
+  <!-- Load Tesseract.js secara lokal -->
+  <script src="./libs/tesseract/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #16a34a;
+      --primary-hover: #15803d;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+      padding-bottom: 48px;
+    }
+    .container { max-width: 680px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 18px; }
+    header h1 { font-size: 1.4rem; font-weight: 800; }
+    header p { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      min-height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f1f5f9;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: #eff6ff;
+    }
+    .dropzone p { font-size: 0.9rem; color: var(--muted); margin-top: 6px; }
+    input[type="file"] { display: none; }
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      resize: vertical;
+      color: var(--text);
+      background: #f8fafc;
+    }
+    textarea:focus { outline: 2px solid var(--accent); background: #fff; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    select {
+      min-height: 42px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-blue { background: var(--accent); color: #fff; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .status {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent);
+      min-height: 20px;
+    }
+    .verify-bar {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      font-size: 0.83rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .verify-bar strong { color: var(--text); }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s;
+      z-index: 9999;
+    }
+    .toast.show { opacity: 1; }
+    details { margin-top: 10px; font-size: 0.85rem; }
+    details summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+    #previewImg {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 10px;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Konverter Struk ke Teks</h1>
+      <p>Mendukung format Alfamart/Ritel &amp; Invoice GoFood</p>
+      <span class="badge" id="offlineBadge">Mode Offline Lokal Siap</span>
+    </header>
+
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tabOcr">Upload Foto (OCR)</button>
+        <button type="button" class="tab-btn" id="tabManual">Tempel Teks Manual</button>
+      </div>
+
+      <!-- Tab OCR -->
+      <div id="panelOcr">
+        <div class="dropzone" id="dropzone">
+          <strong>Pilih atau seret foto struk ke sini</strong>
+          <p>JPG, PNG, atau WEBP — diproses 100% lokal di perangkat</p>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+        <img id="previewImg" class="hidden" alt="Preview Struk" />
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnProcessOcr">Proses Foto (OCR)</button>
+          <button type="button" class="btn btn-secondary" id="btnClearImg">Reset</button>
+        </div>
+        <div class="status" id="ocrStatus"></div>
+      </div>
+
+      <!-- Tab Manual -->
+      <div id="panelManual" class="hidden">
+        <textarea id="manualInput" placeholder="Tempel teks struk Alfamart atau invoice GoFood di sini..."></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnConvertManual">Konversi Teks</button>
+          <button type="button" class="btn btn-secondary" id="btnSampleGofood">Coba Contoh GoFood</button>
+          <button type="button" class="btn btn-secondary" id="btnSampleAlfa">Coba Contoh Alfamart</button>
+        </div>
+      </div>
+
+      <!-- Opsi Format -->
+      <div class="controls">
+        <select id="formatSelect" aria-label="Pilih format struk">
+          <option value="auto">Format: Otomatis</option>
+          <option value="gofood">Format: GoFood</option>
+          <option value="retail">Format: Alfamart / Ritel</option>
+        </select>
+        <label class="toggle">
+          <input type="checkbox" id="optUnitPrice" />
+          Gunakan Harga Satuan
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="optMergeDiscount" checked />
+          Gabung Diskon
+        </label>
+      </div>
+    </div>
+
+    <!-- Hasil -->
+    <div class="card">
+      <label for="outputArea" style="display:block;font-weight:700;font-size:0.9rem;margin-bottom:8px;">Hasil Format</label>
+      <textarea id="outputArea" readonly placeholder="Hasil konversi akan muncul di sini..."></textarea>
+
+      <div class="verify-bar hidden" id="verifyBar">
+        <span>Item: <strong id="vSubtotal">0</strong></span>
+        <span>Ongkir/Biaya: <strong id="vFee">0</strong></span>
+        <span>Diskon: <strong id="vDiscount">0</strong></span>
+        <span>Total Akhir: <strong id="vTotal">0</strong></span>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-blue" id="btnCopy">Salin Hasil</button>
+      </div>
+
+      <details id="rawDetails" class="hidden">
+        <summary>Lihat / Edit Teks Mentah OCR</summary>
+        <textarea id="rawOcrText" style="margin-top:8px;min-height:110px;"></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" id="btnReconvertRaw">Konversi Ulang dari Teks Mentah</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Tersalin!</div>
+
+  <script>
+    (function () {
+      const SAMPLE_GOFOOD = `Rincian transaksi
+1 Nasi + Rendang + Bakwan + Daun Ubi Kuah @Rp25.000 Rp25.000
+Sambal
+1 Nasi + Telur Sambal + Bakwan + Daun Ubi @Rp18.000 Rp18.000
+Kuah Sambal
+1 Nasi + Rendang + Daun Ubi/Timun + Kuah + @Rp22.000 Rp22.000
+Sambal
+Tanpa alat makan/sedotan. Makasih udah ngurangin sampah sekali pakai!
+Total harga Rp65.000
+Biaya penanganan dan pengiriman Rp11.500
+Diskon Harga Khusus -Rp10.000
+Diskon lainnya -Rp11.499
+Total pembayaran Rp55.001`;
+
+      const SAMPLE_ALFA = `FOREST LYC480ML 3 11,100 33,300
+Disc. -10,800
+CHITATO MALA65G 1 13,300 13,300
+KOKOKRUNCH 70G 1 11,100 11,100
+QTELA T.RWT 55G 1 10,400 10,400
+POPMIE MIGRG80G 1 6,600 6,600
+PRT KM/AR 200G 1 16,000 16,000
+MS RL GPPR 2S 1 18,300 18,300
+Disc. -3,800
+ALFA CB SP DRM1 1 9,200 9,200
+KALULI CHO 60ML 1 14,100 14,100
+KALULI GROS60ML 3 15,600 46,800
+KALULI GCPC60ML 2 15,600 31,200
+ALFA ECOBG30X40 1 4,300 4,300
+Total Item 12 214,600
+Total Disc. 14,600
+Total Belanja 200,000`;
+
+      let selectedFile = null;
+      let lastRawText = '';
+
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg) {
+        const t = $('toast');
+        if (!t) return;
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 1800);
+      }
+
+      function parseNum(str) {
+        if (!str) return 0;
+        const cleaned = str.replace(/[^\d]/g, '');
+        return cleaned ? parseInt(cleaned, 10) : 0;
+      }
+
+      function fmtId(n) {
+        return Number(n || 0).toLocaleString('id-ID');
+      }
+
+      function parseGoFood(text, useUnitPrice, mergeDiscount) {
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const items = [];
+        let fees = [];
+        let discounts = [];
+        let inSection = false;
+        let hasSectionHeader = lines.some(l => /rincian\s+transaksi/i.test(l));
+
+        const skipRe = /^(tanpa alat makan|total harga|total pembayaran|bayar pakai|detail pengantaran|makasih|id transaksi|hai\s)/i;
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+
+          if (/rincian\s+transaksi/i.test(line)) {
+            inSection = true;
+            continue;
+          }
+          if (/^detail\s+pengantaran/i.test(line)) {
+            break;
+          }
+          if (hasSectionHeader && !inSection) continue;
+
+          // Fee / Ongkir
+          if (/biaya|pengiriman|ongkir|layanan|penanganan/i.test(line)) {
+            const m = line.match(/Rp\s*([\d.,]+)/i) || line.match(/([\d.,]+)\s*$/);
+            if (m) {
+              const val = parseNum(m[1]);
+              if (val > 0) fees.push({ label: 'Ongkir', amount: val });
+            }
+            continue;
+          }
+
+          // Diskon
+          if (/diskon|disc|promo|voucher|potongan/i.test(line)) {
+            const m = line.match(/-?\s*Rp\s*([\d.,]+)/i) || line.match(/-?\s*([\d.,]+)\s*$/);
+            if (m) {
+              const val = parseNum(m[1]);
+              if (val > 0) discounts.push({ label: 'Diskon', amount: val });
+            }
+            continue;
+          }
+
+          if (skipRe.test(line)) continue;
+
+          // Item line: "1 Nasi + ... @Rp25.000 Rp25.000"
+          const itemMatch = line.match(/^(\d+)\s+(.+?)\s+@?\s*Rp\s*([\d.,]+)\s+Rp\s*([\d.,]+)$/i);
+          if (itemMatch) {
+            const qty = parseInt(itemMatch[1], 10);
+            const name = itemMatch[2].trim();
+            const unit = parseNum(itemMatch[3]);
+            const total = parseNum(itemMatch[4]);
+            items.push({ qty, name, unit, total });
+            continue;
+          }
+
+          // Continuation line of previous item name (e.g. "Sambal", "Kuah Sambal")
+          if (items.length > 0 && !/Rp\s*[\d.,]+/i.test(line) && !/^\d+\s/.test(line) && !/^[A-Za-z\s]+\s+[\d.,]+$/.test(line)) {
+            items[items.length - 1].name += ' ' + line;
+          }
+        }
+
+        return formatResult(items, fees, discounts, useUnitPrice, mergeDiscount);
+      }
+
+      function parseRetail(text, useUnitPrice, mergeDiscount) {
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const items = [];
+        const fees = [];
+        const discounts = [];
+        let foundTotalDisc = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+
+          if (/^total\s+disc/i.test(line)) {
+            const m = line.match(/([\d.,]+)\s*$/);
+            if (m) foundTotalDisc = parseNum(m[1]);
+            continue;
+          }
+          if (/^(total\s+item|total\s+belanja|qris|tunai|kembalian|ppn|dpp|tgl\.|member|a-poin|struk|bon\s)/i.test(line)) {
+            continue;
+          }
+          if (/^(disc\.?|diskon)\s*-?\s*([\d.,]+)/i.test(line)) {
+            const m = line.match(/([\d.,]+)\s*$/);
+            if (m) discounts.push({ label: 'Diskon', amount: parseNum(m[1]) });
+            continue;
+          }
+          if (/^(ongkir|biaya|parkir)/i.test(line)) {
+            const m = line.match(/([\d.,]+)\s*$/);
+            if (m) fees.push({ label: /ongkir/i.test(line) ? 'Ongkir' : 'Biaya', amount: parseNum(m[1]) });
+            continue;
+          }
+
+          // Retail format: "NAME QTY UNIT TOTAL"
+          const m = line.match(/^(.+?)\s+(\d+)\s+([\d.,]+)\s+([\d.,]+)$/);
+          if (m) {
+            const name = m[1].trim();
+            const qty = parseInt(m[2], 10);
+            const unit = parseNum(m[3]);
+            const total = parseNum(m[4]);
+            if (qty > 0 && total > 0) {
+              items.push({ qty, name, unit, total });
+            }
+          }
+        }
+
+        if (foundTotalDisc > 0) {
+          discounts.length = 0;
+          discounts.push({ label: 'Diskon', amount: foundTotalDisc });
+        }
+
+        return formatResult(items, fees, discounts, useUnitPrice, mergeDiscount);
+      }
+
+      function formatResult(items, fees, discounts, useUnitPrice, mergeDiscount) {
+        const out = [];
+        let subtotal = 0;
+
+        items.forEach((it) => {
+          const price = useUnitPrice ? it.unit : it.total;
+          subtotal += it.total;
+          out.push(`${it.qty}x ${it.name} ${price}`);
+        });
+
+        let totalFee = 0;
+        fees.forEach((f) => {
+          totalFee += f.amount;
+          out.push(`${f.label} ${f.amount}`);
+        });
+
+        let totalDisc = 0;
+        discounts.forEach((d) => {
+          totalDisc += d.amount;
+          if (!mergeDiscount) out.push(`Diskon ${d.amount}`);
+        });
+        if (mergeDiscount && totalDisc > 0) {
+          out.push(`Diskon ${totalDisc}`);
+        }
+
+        return {
+          text: out.join('\n'),
+          subtotal,
+          totalFee,
+          totalDisc,
+          grandTotal: subtotal + totalFee - totalDisc
+        };
+      }
+
+      function runConvert(rawText) {
+        if (!rawText || !rawText.trim()) {
+          showToast('Teks struk masih kosong');
+          return;
+        }
+        lastRawText = rawText;
+        const mode = $('formatSelect').value;
+        const useUnit = $('optUnitPrice').checked;
+        const mergeDisc = $('optMergeDiscount').checked;
+
+        let detected = mode;
+        if (mode === 'auto') {
+          detected = /@?\s*Rp\s*[\d.,]+|rincian\s+transaksi|biaya\s+penanganan/i.test(rawText)
+            ? 'gofood'
+            : 'retail';
+        }
+
+        const res = detected === 'gofood'
+          ? parseGoFood(rawText, useUnit, mergeDisc)
+          : parseRetail(rawText, useUnit, mergeDisc);
+
+        $('outputArea').value = res.text;
+        $('vSubtotal').textContent = fmtId(res.subtotal);
+        $('vFee').textContent = fmtId(res.totalFee);
+        $('vDiscount').textContent = fmtId(res.totalDisc);
+        $('vTotal').textContent = fmtId(res.grandTotal);
+        $('verifyBar').classList.remove('hidden');
+      }
+
+      async function processImageOCR() {
+        if (!selectedFile) {
+          showToast('Pilih foto struk terlebih dahulu');
+          return;
+        }
+        if (typeof Tesseract === 'undefined') {
+          $('ocrStatus').textContent = 'Library Tesseract lokal tidak ditemukan di ./libs/tesseract/';
+          return;
+        }
+        const statusEl = $('ocrStatus');
+        const btn = $('btnProcessOcr');
+        btn.disabled = true;
+        statusEl.textContent = 'Memuat engine OCR lokal...';
+
+        let worker = null;
+        try {
+          worker = await Tesseract.createWorker('ind', 1, {
+            workerPath: './libs/tesseract/worker.min.js',
+            corePath: './libs/tesseract',
+            langPath: './libs/tesseract/lang-data',
+            gzip: true,
+            logger: (m) => {
+              if (m.status === 'recognizing text') {
+                const pct = Math.round((m.progress || 0) * 100);
+                statusEl.textContent = `Membaca teks struk... ${pct}%`;
+              }
+            }
+          });
+
+          const { data: { text } } = await worker.recognize(selectedFile);
+          statusEl.textContent = 'Selesai membaca struk!';
+          $('rawOcrText').value = text;
+          $('rawDetails').classList.remove('hidden');
+          runConvert(text);
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = 'Gagal memproses gambar. Pastikan file ./libs/tesseract/ lengkap dan dibuka lewat HTTP/GitHub Pages.';
+        } finally {
+          if (worker) {
+            try { await worker.terminate(); } catch (e) {}
+          }
+          btn.disabled = false;
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        // Tab switching
+        $('tabOcr').addEventListener('click', () => {
+          $('tabOcr').classList.add('active');
+          $('tabManual').classList.remove('active');
+          $('panelOcr').classList.remove('hidden');
+          $('panelManual').classList.add('hidden');
+        });
+        $('tabManual').addEventListener('click', () => {
+          $('tabManual').classList.add('active');
+          $('tabOcr').classList.remove('active');
+          $('panelManual').classList.remove('hidden');
+          $('panelOcr').classList.add('hidden');
+        });
+
+        // Upload & Drag/Drop
+        const dropzone = $('dropzone');
+        const fileInput = $('fileInput');
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dragover');
+        });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleFile(e.dataTransfer.files[0]);
+          }
+        });
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+          selectedFile = file;
+          const img = $('previewImg');
+          img.src = URL.createObjectURL(file);
+          img.classList.remove('hidden');
+          $('ocrStatus').textContent = `Foto siap: ${file.name}`;
+        }
+
+        $('btnProcessOcr').addEventListener('click', processImageOCR);
+        $('btnClearImg').addEventListener('click', () => {
+          selectedFile = null;
+          fileInput.value = '';
+          $('previewImg').classList.add('hidden');
+          $('ocrStatus').textContent = '';
+          $('outputArea').value = '';
+          $('verifyBar').classList.add('hidden');
+        });
+
+        // Manual
+        $('btnConvertManual').addEventListener('click', () => runConvert($('manualInput').value));
+        $('btnSampleGofood').addEventListener('click', () => {
+          $('manualInput').value = SAMPLE_GOFOOD;
+          runConvert(SAMPLE_GOFOOD);
+        });
+        $('btnSampleAlfa').addEventListener('click', () => {
+          $('manualInput').value = SAMPLE_ALFA;
+          runConvert(SAMPLE_ALFA);
+        });
+        $('btnReconvertRaw').addEventListener('click', () => runConvert($('rawOcrText').value));
+
+        // Re-convert on toggle change
+        ['formatSelect', 'optUnitPrice', 'optMergeDiscount'].forEach((id) => {
+          $(id).addEventListener('change', () => {
+            if (lastRawText) runConvert(lastRawText);
+          });
+        });
+
+        // Copy
+        $('btnCopy').addEventListener('click', () => {
+          const out = $('outputArea');
+          if (!out.value) return;
+          out.select();
+          out.setSelectionRange(0, 99999);
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(out.value).then(() => showToast('Berhasil disalin!'));
+            } else {
+              document.execCommand('copy');
+              showToast('Berhasil disalin!');
+            }
+          } catch (e) {
+            document.execCommand('copy');
+            showToast('Berhasil disalin!');
+          }
+        });
+      });
+
+      // Register Service Worker untuk offline penuh
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((err) => {
+            console.warn('SW gagal didaftarkan:', err);
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
